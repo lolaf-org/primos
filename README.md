@@ -1,6 +1,7 @@
 # Primos
 
 [![build](https://github.com/lolaf-org/primos/actions/workflows/build.yml/badge.svg)](https://github.com/lolaf-org/primos/actions/workflows/build.yml)
+[![Maven Central](https://img.shields.io/maven-central/v/org.lolaf.primos/primos)](https://central.sonatype.com/artifact/org.lolaf.primos/primos)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE.txt)
 
 **Raft leader election for clustered Java applications.** Every instance knows whether it is the leader or a follower,
