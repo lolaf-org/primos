@@ -1,0 +1,22 @@
+name: sonar
+
+# Run by hand, from the branch to analyse.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: sonar-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  sonar:
+    uses: lolaf-org/workflows/.github/workflows/maven-sonar.yml@v1.2.0
+    with:
+      project-key: lolaf-org_primos
+      extra-maven-args: -T1C -Dmaven.test.failure.ignore=true
+      java-version: '17'
+      timeout-minutes: 60
+    secrets: inherit
