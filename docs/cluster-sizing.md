@@ -6,16 +6,53 @@ A cluster of *n* voters needs a majority, `n / 2 + 1`, to elect a leader and to 
 configured membership, never from who is reachable**: five voters with three gone still need three votes. Reading a
 peer-down event as "the cluster shrank" is how a split brain is talked into existence.
 
-| configuration | voters | quorum | tolerates |
-|---|---|---|---|
-| 1 node | 1 | 1 | 0, and see below |
-| 2 nodes | 2 | 2 | **0** |
-| 2 nodes + witness | 3 | 2 | 1 |
-| 3 nodes | 3 | 2 | 1 |
-| 3 nodes + witness | 4 | 3 | **1** |
+| configuration | voters | quorum | tolerates | verdict |
+|---|---|---|---|---|
+| 1 node | 1 | 1 | 0 | leads itself permanently, see below |
+| 1 node + witness | 2 | 2 | 0 | worse: the node cannot lead without the witness |
+| 2 nodes | 2 | 2 | **0** | worse than one node |
+| **2 nodes + witness** | 3 | 2 | 1 | the pair primos exists for |
+| 3 nodes | 3 | 2 | 1 | good |
+| 3 nodes + witness | 4 | 3 | 1 | worse: remove the witness |
+| 4 nodes | 4 | 3 | 1 | a 2/2 split has no leader: add a witness |
+| 4 nodes + witness | 5 | 3 | 2 | good |
+| 5 nodes | 5 | 3 | 2 | good |
+| 5 nodes + witness | 6 | 4 | 2 | worse: remove the witness |
+
+The rule: **an even number of nodes wants a witness, an odd number does not.** The witness is a voter, so losing it
+counts as one of the failures a cluster tolerates.
 
 Every node logs this summary for its own cluster at startup, plus a warning when the configuration is strictly
 dominated by an alternative.
+
+## What a failure or a partition does
+
+A candidate counts its own vote and every vote granted to it, the witness's included, and wins with a quorum. A leader
+keeps leading only while a quorum, itself included, answers its heartbeats; otherwise it stands down within an election
+timeout.
+
+- **A voter fails.** The others still hold a quorum if the cluster tolerates it, and elect a leader within an election
+  timeout or two. One failure too many and no node can win: there is no leader until a voter comes back.
+- **The network splits.** Each side counts the voters it can reach. Two majorities of the same voters always overlap,
+  so at most one side holds a quorum: it keeps or elects the leader, and a leader on the other side stands down. When
+  no side holds a quorum, there is no leader anywhere until the split heals. There are never two.
+- **Two candidates split the vote.** Neither reaches quorum; each retries after a randomised timeout, and the first to
+  retry usually wins. It costs about one extra election timeout.
+
+A node that cannot win does not raise its term: it asks first whether it would win (PreVote), so a node cut off for an
+hour rejoins without forcing a new election.
+
+An odd number of nodes is why a witness hurts there. Three nodes alone, split two from one, keep a leader on the side
+with two. Add a witness and the same split leaves two voters on each side, so neither reaches the quorum of three and
+the cluster has no leader. Fault tolerance is unchanged, so the witness buys nothing and costs a partition. primos
+says so at startup:
+
+```
+cluster 'orders': the witness makes this cluster less available. With it: 4 voters (3 nodes + witness),
+quorum 3, tolerating 1 failure. Without it: 3 nodes, quorum 2, tolerating the same 1 failure. A partition
+that leaves 2 nodes on one side keeps a leader without the witness and loses it with the witness. A
+witness only helps an even number of nodes: remove it.
+```
 
 ## Why a pair needs a witness
 
@@ -33,8 +70,8 @@ argument rather than bolting a second consensus mechanism onto the first.
 **"Third failure domain" is the whole point.** A witness on the same host, rack, power feed or availability zone as
 one of the nodes buys very little: the failure that takes out that domain takes out the majority with it.
 
-A witness helps even-sized clusters and hurts odd-sized ones: three nodes plus a witness need three of four processes
-alive instead of two of three. That is suboptimal, not unsafe, so primos warns and continues rather than refusing.
+A witness helps an even number of nodes and hurts an odd number, [as above](#what-a-failure-or-a-partition-does).
+That is suboptimal, not unsafe, so primos warns and continues rather than refusing.
 
 Each node of the cluster names the witness beside its peers, with the id the witness runs under:
 

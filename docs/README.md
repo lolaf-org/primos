@@ -9,7 +9,7 @@ before your application acts on being leader.
 |-------|-----------------|
 | [Building a node](building-a-node.md) | How do I describe a cluster, start a node in it, and hear when leadership changes? |
 | [Using leadership safely](using-leadership-safely.md) | Why is `role() == LEADER` not enough to guard a side effect, and what is? |
-| [Cluster sizing and the witness](cluster-sizing.md) | How many voters do I need, why does a pair need a witness, and what does a one-node cluster do? |
+| [Cluster sizing and the witness](cluster-sizing.md) | How many voters do I need, when does a witness help, and what happens when a node fails or the network splits? |
 | [Clean shutdown](clean-shutdown.md) | Why does a planned restart cost one round trip instead of an election timeout? |
 | [Planned switchover and maintenance](leadership-control.md) | How do I move leadership without stopping a node, or keep a node from leading? |
 | [Timings](timings.md) | Which profile do I pick, what does failover cost, and how do I derive my own intervals? |

@@ -119,8 +119,8 @@ public class Quorum {
         return new Quorum(applicationName);
     }
 
-    private static String failures(int count) {
-        return count + (count == 1 ? " failure" : " failures");
+    private static String count(int count, String noun) {
+        return count + " " + noun + (count == 1 ? "" : "s");
     }
 
     /**
@@ -148,7 +148,7 @@ public class Quorum {
         }
         return "cluster '" + applicationName + "': " + voters
                 + (voters == 1 ? " voter (" : " voters (")
-                + composition() + "), quorum " + required + ", tolerates " + failures(faultTolerance);
+                + composition() + "), quorum " + required + ", tolerates " + count(faultTolerance, "failure");
     }
 
     /**
@@ -185,11 +185,14 @@ public class Quorum {
                     + " omitted.");
         } else if (witness && applicationNodes % 2 == 1) {
             int withoutWitness = applicationNodes / 2 + 1;
-            warnings.add("cluster '" + applicationName + "': the witness does not help here."
-                    + " With it, " + voters + " voters need " + required + " for quorum; the "
-                    + applicationNodes + " application nodes alone would need " + withoutWitness
-                    + " of " + applicationNodes + " and tolerate the same "
-                    + failures(faultTolerance) + ". Consider removing it.");
+            warnings.add("cluster '" + applicationName + "': the witness makes this cluster less available."
+                    + " With it: " + voters + " voters (" + composition() + "), quorum " + required
+                    + ", tolerating " + count(faultTolerance, "failure") + ". Without it: "
+                    + count(applicationNodes, "node") + ", quorum " + withoutWitness
+                    + ", tolerating the same " + count(faultTolerance, "failure") + ". A partition"
+                    + " that leaves " + count(withoutWitness, "node") + " on one side keeps a leader"
+                    + " without the witness and loses it with the witness. A witness only helps an"
+                    + " even number of nodes: remove it.");
         } else if (!witness && applicationNodes == 2) {
             warnings.add("cluster '" + applicationName + "': 2 nodes with no witness tolerates"
                     + " zero failures. Any single failure or partition leaves this cluster with no"
@@ -198,15 +201,15 @@ public class Quorum {
         } else if (!witness && applicationNodes % 2 == 0) {
             int withWitness = (applicationNodes + 1) / 2 + 1;
             warnings.add("cluster '" + applicationName + "': " + voters + " voters tolerate "
-                    + failures(faultTolerance) + ". Adding a witness would make " + (voters + 1)
+                    + count(faultTolerance, "failure") + ". Adding a witness would make " + (voters + 1)
                     + " voters needing " + withWitness + ", tolerating "
-                    + failures(voters + 1 - withWitness) + ".");
+                    + count(voters + 1 - withWitness, "failure") + ".");
         }
         return Collections.unmodifiableList(warnings);
     }
 
     private String composition() {
-        String nodes = applicationNodes + (applicationNodes == 1 ? " node" : " nodes");
+        String nodes = count(applicationNodes, "node");
         return witness ? nodes + " + witness" : nodes;
     }
 }

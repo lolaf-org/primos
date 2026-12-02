@@ -69,8 +69,10 @@ class QuorumTest {
         assertThat(q.required()).isEqualTo(3);
         assertThat(q.faultTolerance()).isEqualTo(1);
         assertThat(q.warnings()).singleElement(org.assertj.core.api.InstanceOfAssertFactories.STRING)
-                .contains("the witness does not help here")
-                .contains("Consider removing it");
+                .contains("With it: 4 voters (3 nodes + witness), quorum 3, tolerating 1 failure.")
+                .contains("Without it: 3 nodes, quorum 2, tolerating the same 1 failure.")
+                .contains("A partition that leaves 2 nodes on one side keeps a leader")
+                .contains("remove it");
     }
 
     @Test
@@ -136,7 +138,9 @@ class QuorumTest {
         assertThat(q.voters()).isEqualTo(2);
         assertThat(q.required()).isEqualTo(2);
         assertThat(q.faultTolerance()).isZero();
-        assertThat(q.warnings()).isNotEmpty();
+        assertThat(q.warnings()).singleElement(org.assertj.core.api.InstanceOfAssertFactories.STRING)
+                .contains("Without it: 1 node, quorum 1, tolerating the same 0 failures.")
+                .contains("leaves 1 node on one side");
     }
 
     @Test
