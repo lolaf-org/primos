@@ -30,6 +30,7 @@ import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
 import java.nio.channels.Selector;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * One application's view of the witness server's single socket.
@@ -75,13 +76,10 @@ final class RoutedTransport implements Transport {
     private final Deque<Inbound> free = new ArrayDeque<>();
     private final Map<Integer, InetSocketAddress> endpoints = new LinkedHashMap<>();
     private final List<Peer> learned = new ArrayList<>();
-
+    // Volatile for the metrics thread reading the totals; the server thread is the only writer.
+    private final AtomicLong overflowed = new AtomicLong();
     private InetSocketAddress currentSource;
     private boolean closed;
-
-    // Volatile for the metrics thread reading the totals; the server thread is the only writer.
-    private volatile long overflowed;
-
 
     /**
      * Queues a datagram the server has routed here, copying it out of the shared receive buffer, unless the inbox
@@ -92,11 +90,11 @@ final class RoutedTransport implements Transport {
             return;
         }
         if (queued.size() >= INBOX_CAPACITY) {
-            overflowed++;
-            if (overflowed == 1 || overflowed % 1000 == 0) {
+            long overflowedCurrent = overflowed.incrementAndGet();
+            if (overflowedCurrent == 1 || overflowedCurrent % 1000 == 0) {
                 log.warn("cluster '{}': the witness inbox is full ({} datagrams) and is dropping"
                                 + " traffic; {} dropped so far",
-                        application, INBOX_CAPACITY, overflowed);
+                        application, INBOX_CAPACITY, overflowedCurrent);
             }
             return;
         }
@@ -248,7 +246,7 @@ final class RoutedTransport implements Transport {
      * Datagrams dropped because this application's inbox was full.
      */
     long overflowed() {
-        return overflowed;
+        return overflowed.get();
     }
 
     /**

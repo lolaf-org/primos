@@ -46,6 +46,8 @@ import java.nio.channels.Selector;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 
 /**
@@ -171,15 +173,15 @@ public final class WitnessServer implements AutoCloseable {
     private volatile boolean stopped;
     private boolean closed;
 
-    // Volatile for the metrics thread reading routing(); the server thread is the only writer.
-    private volatile long unroutable;
-    private volatile long unservedApplication;
-    private volatile long autoRegistrationsRefused;
-    private volatile long unusableName;
-    private volatile long droppedForFailedApplication;
-    private volatile long autoRegistrations;
-    private volatile long awaitingNodeConfig;
-    private volatile long registrationBadTag;
+    // Read by the metrics thread through routing(); the server thread is the only writer.
+    private final AtomicLong unroutable;
+    private final AtomicLong unservedApplication;
+    private final AtomicLong autoRegistrationsRefused;
+    private final AtomicLong unusableName;
+    private final AtomicLong droppedForFailedApplication;
+    private final AtomicLong autoRegistrations;
+    private final AtomicLong awaitingNodeConfig;
+    private final AtomicLong registrationBadTag;
 
     /**
      * The ring an unserved name's first datagram is checked against, and the settings it came from.
@@ -209,6 +211,14 @@ public final class WitnessServer implements AutoCloseable {
         this.stateStores = builder.stateStores != null
                 ? builder.stateStores
                 : StateStoreFactory.perApplicationDirectory(settings.stateDirectory());
+        this.unroutable = new AtomicLong();
+        this.unservedApplication = new AtomicLong();
+        this.autoRegistrationsRefused = new AtomicLong();
+        this.unusableName = new AtomicLong();
+        this.droppedForFailedApplication = new AtomicLong();
+        this.autoRegistrations = new AtomicLong();
+        this.awaitingNodeConfig = new AtomicLong();
+        this.registrationBadTag = new AtomicLong();
 
         try {
             this.channel = boundChannel(builder.bindAddress != null ? builder.bindAddress : settings.bindAddress(),
@@ -288,9 +298,9 @@ public final class WitnessServer implements AutoCloseable {
             if (tenant.failed) {
                 continue;
             }
-            tenant.node.runOnce(0L);
+            tenant.node.get().runOnce(0L);
             for (Peer peer : tenant.transport.drainLearned()) {
-                tenant.node.learnPeer(peer);
+                tenant.node.get().learnPeer(peer);
             }
             // Before adopting, because that rebuilds the node and would erase its failure.
             quarantineIfFailed(tenant);
@@ -330,7 +340,7 @@ public final class WitnessServer implements AutoCloseable {
      * everything else it does.
      */
     public Role role(String application) {
-        return require(application).node.role();
+        return require(application).node.get().role();
     }
 
     /**
@@ -364,28 +374,28 @@ public final class WitnessServer implements AutoCloseable {
         for (Tenant tenant : tenants.values()) {
             overflowed += tenant.transport.overflowed();
         }
-        return new RoutingStats(unroutable, unservedApplication, autoRegistrationsRefused,
-                unusableName, droppedForFailedApplication, autoRegistrations, awaitingNodeConfig,
-                registrationBadTag, overflowed);
+        return new RoutingStats(unroutable.get(), unservedApplication.get(), autoRegistrationsRefused.get(),
+                unusableName.get(), droppedForFailedApplication.get(), autoRegistrations.get(),
+                awaitingNodeConfig.get(), registrationBadTag.get(), overflowed);
     }
 
     /**
      * The term one application currently holds, for tests and diagnostics.
      */
     public long currentTerm(String application) {
-        return require(application).node.currentTerm();
+        return require(application).node.get().currentTerm();
     }
 
     /** Identity changes on a rebuild, which is how a test tells one happened. */
     ElectionNode nodeOf(String application) {
-        return require(application).node;
+        return require(application).node.get();
     }
 
     /**
      * Which node this application's vote is currently spent on, or -1.
      */
     public int votedFor(String application) {
-        return require(application).node.votedFor();
+        return require(application).node.get().votedFor();
     }
 
     private Tenant require(String application) {
@@ -400,7 +410,7 @@ public final class WitnessServer implements AutoCloseable {
         long deadline = configStore.nextCheckNanos(now);
         for (Tenant tenant : tenants.values()) {
             if (!tenant.failed) {
-                deadline = Math.min(deadline, tenant.node.nextDeadlineNanos());
+                deadline = Math.min(deadline, tenant.node.get().nextDeadlineNanos());
             }
         }
         return deadline;
@@ -448,12 +458,12 @@ public final class WitnessServer implements AutoCloseable {
     void route(ByteBuffer datagram, InetSocketAddress source) {
         // No socket sends from port 0, so this is forged, and it could not be answered anyway.
         if (source.getPort() == 0) {
-            unroutable++;
+            unroutable.incrementAndGet();
             return;
         }
         String application = MessageDecoder.peekApplicationName(datagram);
         if (application == null) {
-            unroutable++;
+            unroutable.incrementAndGet();
             return;
         }
         Tenant target = tenants.get(application);
@@ -465,7 +475,7 @@ public final class WitnessServer implements AutoCloseable {
             }
         }
         if (target.failed) {
-            droppedForFailedApplication++;
+            droppedForFailedApplication.incrementAndGet();
             return;
         }
         target.transport.offer(datagram, source);
@@ -487,7 +497,7 @@ public final class WitnessServer implements AutoCloseable {
         if (ApplicationNames.isUsableAsDirectory(application)) {
             return true;
         }
-        unusableName++;
+        unusableName.incrementAndGet();
         if (firstSighting) {
             log.warn("dropping traffic for application '{}' from {}: the name cannot be a"
                             + " directory name, and each application's state is a directory",
@@ -501,7 +511,7 @@ public final class WitnessServer implements AutoCloseable {
         if (settings.configSource().isCluster()) {
             return true;
         }
-        unservedApplication++;
+        unservedApplication.incrementAndGet();
         if (firstSighting) {
             warnUnserved(application, source);
         }
@@ -518,7 +528,7 @@ public final class WitnessServer implements AutoCloseable {
         if (claimed == MessageType.NODE_CONFIG) {
             return true;
         }
-        awaitingNodeConfig++;
+        awaitingNodeConfig.incrementAndGet();
         if (firstSighting) {
             log.info("heard {} from application '{}' at {}, which nothing configures. Holding"
                             + " off until one of its nodes states its configuration; that is"
@@ -540,7 +550,7 @@ public final class WitnessServer implements AutoCloseable {
         // A disabled ring verifies anything, which is right only on a witness that holds no keys at all.
         boolean covered = ring.isEnabled() || settings.keyring().isEmpty();
         if (!covered || !ring.verify(datagram)) {
-            registrationBadTag++;
+            registrationBadTag.incrementAndGet();
             if (firstSighting) {
                 log.warn("dropping a config message for unserved application '{}' from {}: no key"
                                 + " that may speak for that name accepts it, so nothing is created."
@@ -561,7 +571,7 @@ public final class WitnessServer implements AutoCloseable {
         if (tenants.size() < settings.clusterApplicationLimit()) {
             return true;
         }
-        autoRegistrationsRefused++;
+        autoRegistrationsRefused.incrementAndGet();
         if (firstSighting) {
             log.warn("refusing to auto-register application '{}' from {}: this witness already"
                             + " serves {}, its configured limit. Raise config.cluster.limit if"
@@ -589,7 +599,7 @@ public final class WitnessServer implements AutoCloseable {
         // witness-wide intervals. If those are wrong for it, its nodes will now say so.
         Tenant opened = tryOpen(new ApplicationConfig(application, settings.defaultTimings(), true));
         if (opened != null) {
-            autoRegistrations++;
+            autoRegistrations.incrementAndGet();
         }
         return opened;
     }
@@ -665,7 +675,7 @@ public final class WitnessServer implements AutoCloseable {
             tenant.close();
         }
         for (Tenant tenant : tenants.values()) {
-            boolean sourceChanged = tenant.node.config().isFollowingStatedTimings() != following;
+            boolean sourceChanged = tenant.node.get().config().isFollowingStatedTimings() != following;
             if (sourceChanged || !tenant.keys.equals(keysFor(tenant.name))) {
                 rebuild(tenant, tenant.config);
             }
@@ -696,8 +706,8 @@ public final class WitnessServer implements AutoCloseable {
             store.load();
             Tenant opened = new Tenant(applicationConfig, transport, store, statsListenerFor(application));
             opened.keys = keysFor(application);
-            opened.node = newNode(opened);
-            opened.node.start();
+            opened.node.set(newNode(opened));
+            opened.node.get().start();
             tenants.put(application, opened);
             return opened;
         } catch (RuntimeException e) {
@@ -737,14 +747,14 @@ public final class WitnessServer implements AutoCloseable {
                     + " application is unaffected.", updated.name(), e);
             return;
         }
-        tenant.node = replacement;
+        tenant.node.set(replacement);
         tenant.failed = false;
         relearnEndpoints(tenant);
     }
 
     private static void relearnEndpoints(Tenant tenant) {
         for (Map.Entry<Integer, InetSocketAddress> known : tenant.transport.endpoints()) {
-            tenant.node.learnPeer(Peer.application(known.getKey(),
+            tenant.node.get().learnPeer(Peer.application(known.getKey(),
                     known.getValue().getHostString(), known.getValue().getPort()));
         }
     }
@@ -760,7 +770,7 @@ public final class WitnessServer implements AutoCloseable {
         if (tenant.failed || !followsStatedTimings()) {
             return;
         }
-        Timings stated = tenant.node.observedTimings();
+        Timings stated = tenant.node.get().observedTimings();
         if (stated == null || stated.equals(tenant.adoptedTimings)) {
             return;
         }
@@ -829,7 +839,7 @@ public final class WitnessServer implements AutoCloseable {
     }
 
     private void quarantineIfFailed(Tenant tenant) {
-        if (tenant.failed || !tenant.node.isFailed()) {
+        if (tenant.failed || !tenant.node.get().isFailed()) {
             return;
         }
         tenant.failed = true;
@@ -837,7 +847,7 @@ public final class WitnessServer implements AutoCloseable {
                         + " Every other application is unaffected. Any cluster relying on this"
                         + " witness is back to the fault tolerance it has without one until the"
                         + " cause is fixed and the witness restarted.",
-                tenant.name, tenant.node.failureCause());
+                tenant.name, tenant.node.get().failureCause());
     }
 
     @Override
@@ -910,7 +920,7 @@ public final class WitnessServer implements AutoCloseable {
         private final PrimosStatsListener stats;
 
         private ApplicationConfig config;
-        private volatile ElectionNode node;
+        private final AtomicReference<ElectionNode> node;
 
         /** What {@link #node} verifies with. Not in {@link #config}, which holds no key material. */
         private List<WitnessKey> keys;
@@ -941,12 +951,14 @@ public final class WitnessServer implements AutoCloseable {
             this.transport = transport;
             this.store = store;
             this.stats = stats;
+            this.node = new AtomicReference<>();
         }
 
         private void close() {
-            if (!failed && node != null) {
+            ElectionNode current = node.get();
+            if (!failed && current != null) {
                 try {
-                    node.announceDeparture();
+                    current.announceDeparture();
                 } catch (RuntimeException e) {
                     log.debug("cluster '{}': could not announce the witness leaving: {}",
                             name, e.toString());
