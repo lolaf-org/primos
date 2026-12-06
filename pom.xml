@@ -71,6 +71,7 @@
         <release.extraArguments />
         <lombok-maven-plugin.version>1.18.20.0</lombok-maven-plugin.version>
         <license-maven-plugin.version>5.1.2</license-maven-plugin.version>
+        <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
 
         <!-- Mockito 5 needs to be loaded as an agent rather than self-attaching, which newer JDKs
              warn about today and will refuse outright. -->
@@ -80,6 +81,11 @@
             ${surefire.argLine.extra}
         </surefire.argLine>
         <surefire.argLine.extra />
+        <!-- Filled by the JaCoCo agent; empty so that surefire's @{argLine} still resolves with -Djacoco.skip -->
+        <argLine />
+        <sonar.coverage.jacoco.xmlReportPaths>
+            ${maven.multiModuleProjectDirectory}/primos-coverage-report/target/site/jacoco-aggregate/jacoco.xml
+        </sonar.coverage.jacoco.xmlReportPaths>
 
         <automatic.module.name>org.lolaf.primos.MODULE.NAME.NOT.SET</automatic.module.name>
         <license.source.dir>${project.basedir}/..</license.source.dir>
@@ -95,6 +101,7 @@
         <module>primos-witness-cli</module>
         <module>primos-witness-boot</module>
         <module>primos-spring-boot-starter</module>
+        <module>primos-coverage-report</module>
     </modules>
 
     <scm child.scm.connection.inherit.append.path="false" child.scm.developerConnection.inherit.append.path="false" child.scm.url.inherit.append.path="false">
@@ -280,7 +287,7 @@
                     <artifactId>maven-surefire-plugin</artifactId>
                     <version>${maven-surefire-plugin.version}</version>
                     <configuration>
-                        <argLine>${surefire.argLine}</argLine>
+                        <argLine>@{argLine} ${surefire.argLine}</argLine>
                     </configuration>
                 </plugin>
                 <plugin>
@@ -304,6 +311,19 @@
             </plugins>
         </pluginManagement>
         <plugins>
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco-maven-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>jacoco-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.projectlombok</groupId>
                 <artifactId>lombok-maven-plugin</artifactId>
@@ -502,6 +522,7 @@
                             <excludeArtifacts>
                                 <excludeArtifact>primos-witness-cli</excludeArtifact>
                                 <excludeArtifact>primos-witness-boot</excludeArtifact>
+                                <excludeArtifact>primos-coverage-report</excludeArtifact>
                             </excludeArtifacts>
                         </configuration>
                     </plugin>
