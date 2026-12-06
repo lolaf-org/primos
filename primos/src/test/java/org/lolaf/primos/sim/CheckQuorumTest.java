@@ -22,6 +22,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 import org.junit.jupiter.api.Test;
+import org.lolaf.primos.RecordingStats;
 import org.lolaf.primos.Role;
 import org.lolaf.primos.Timings;
 
@@ -40,6 +41,11 @@ class CheckQuorumTest {
     void an_isolated_leader_stands_down() {
         Simulation simulation = simulation(1L);
         ElectionCluster cluster = ElectionCluster.of(simulation, 3, false);
+        RecordingStats[] recorded = new RecordingStats[4];
+        for (ElectionCluster.NodeUnderTest node : cluster.nodes()) {
+            recorded[node.id()] = new RecordingStats();
+            node.attach(recorded[node.id()]);
+        }
         simulation.runUntil(cluster::hasSingleLeader, SETTLE);
         int leader = cluster.leader().get().id();
 
@@ -53,6 +59,7 @@ class CheckQuorumTest {
                 .as("and it says so: the counter is asserted zero elsewhere, which a counter that"
                         + " never moved would also pass")
                 .isEqualTo(1);
+        assertThat(recorded[leader].leadershipsRelinquished.get()).isEqualTo(1);
     }
 
     @Test

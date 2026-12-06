@@ -580,6 +580,17 @@ class ElectionNodeTest {
     }
 
     @Test
+    void a_witness_counts_intervals_that_do_not_hold_together() {
+        ElectionNode witness = startedLearningWitness();
+
+        advertise(7, witness, 200, 3000, 1500, 2000, 3);
+
+        assertThat(recorded.unusableNodeConfigs.get())
+                .as("an election timeout whose minimum exceeds its maximum")
+                .isEqualTo(1);
+    }
+
+    @Test
     void a_peer_running_the_same_intervals_is_never_mentioned() {
         ElectionNode node = startedNode();
 
@@ -704,6 +715,7 @@ class ElectionNodeTest {
                         + " interval behind for every id it has ever used")
                 .doesNotContain(7);
         assertThat(witness.peersForgotten()).isEqualTo(1);
+        assertThat(recorded.peersForgotten.get()).isEqualTo(1);
     }
 
     /**
@@ -725,6 +737,7 @@ class ElectionNodeTest {
                 .as("down, and still tracked; those are different questions")
                 .isFalse();
         assertThat(witness.peersForgotten()).isZero();
+        assertThat(recorded.peersForgotten.get()).isZero();
     }
 
     @Test
