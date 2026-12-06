@@ -14,6 +14,22 @@ between releases. A section is written when the version it belongs to is being c
 carries the right number and date the first time and the workflow's check has exactly one heading it
 could mean.
 
+## [0.9.1] - 2026-12-06
+
+### Added
+
+- **Ask whether leadership can be transferred to a node.** `PrimosNode.canTransferLeadershipTo(int)` says whether
+  `transferLeadership(int)` would hand leadership to that node now, without handing it over: false for a node in
+  maintenance, a witness, a node declared down, or when this node does not lead. An application that prepares a
+  transfer, such as moving its own work off the leader first, can ask before it starts.
+
+### Changed
+
+- **A clearer warning for a witness in a cluster with an odd number of nodes.** It now says the witness makes the
+  cluster less available, gives the quorum and the failures tolerated with and without it, and says to remove it.
+- **Built against Spring Boot 4.2.0 and Micrometer 1.18.0**, for the starter, the Spring Boot witness and
+  `primos-micrometer`.
+
 ## [0.9.0] - 2026-11-10
 
 First public release. Primos runs the leader-election half of Raft inside a Java application, so a set of instances
@@ -79,4 +95,5 @@ state.
   and the Spring Boot witness.
 - The wire protocol, version 1, is described in `docs/protocol.md`.
 
+[0.9.1]: https://github.com/lolaf-org/primos/releases/tag/v0.9.1
 [0.9.0]: https://github.com/lolaf-org/primos/releases/tag/v0.9.0

@@ -31,8 +31,8 @@ Download it from the [GitHub Release](https://github.com/lolaf-org/primos/releas
 
 ```sh
 cd /opt
-curl -fLO https://github.com/lolaf-org/primos/releases/download/v0.9.0/primos-witness-cli-0.9.0.tar.gz
-tar xzf primos-witness-cli-0.9.0.tar.gz
+curl -fLO https://github.com/lolaf-org/primos/releases/download/v0.9.1/primos-witness-cli-0.9.1.tar.gz
+tar xzf primos-witness-cli-0.9.1.tar.gz
 cp -r primos-witness/conf-sample primos-witness/conf
 chmod 0750 primos-witness/conf
 ```

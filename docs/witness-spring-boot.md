@@ -8,7 +8,7 @@ environment, and the jar the [container image](#the-container-image) is built fr
 
 ## Quick start
 
-The published form is the [container image](#running-it), `ghcr.io/lolaf-org/primos-witness:0.9.0`. The jar it
+The published form is the [container image](#running-it), `ghcr.io/lolaf-org/primos-witness:0.9.1`. The jar it
 wraps runs on its own too, once [built from source](#building-it):
 
 ```bash
@@ -171,7 +171,7 @@ docker run -d --name primos-witness \
   --read-only --tmpfs /tmp \
   --memory 512m \
   --stop-timeout 30 \
-  ghcr.io/lolaf-org/primos-witness:0.9.0
+  ghcr.io/lolaf-org/primos-witness:0.9.1
 ```
 
 Four of those lines fail silently if you drop them:

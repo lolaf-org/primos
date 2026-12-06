@@ -37,7 +37,7 @@ application keeps its own state; primos only tells it who is currently in charge
 <dependency>
     <groupId>org.lolaf.primos</groupId>
     <artifactId>primos</artifactId>
-    <version>0.9.0</version>
+    <version>0.9.1</version>
 </dependency>
 ```
 
@@ -77,7 +77,7 @@ Everything else is in the [documentation](docs/README.md).
 
 ## Status
 
-0.9.0 is the first release, on Maven Central. The API may still change before 1.0; every change is listed in the
+0.9.1 is the latest release, on Maven Central. The API may still change before 1.0; every change is listed in the
 [changelog](CHANGELOG.md).
 
 ## Licence

@@ -11,7 +11,7 @@ configure.
 <dependency>
     <groupId>org.lolaf.primos</groupId>
     <artifactId>primos-micrometer</artifactId>
-    <version>0.9.0</version>
+    <version>0.9.1</version>
 </dependency>
 ```
 
