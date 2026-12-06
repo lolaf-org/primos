@@ -4,7 +4,7 @@
     <parent>
         <groupId>org.lolaf.primos</groupId>
         <artifactId>primos-parent</artifactId>
-        <version>0.9.1-SNAPSHOT</version>
+        <version>0.9.1</version>
     </parent>
 
     <artifactId>primos-witness</artifactId>
