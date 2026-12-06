@@ -16,22 +16,6 @@ updates:
     commit-message:
       prefix: deps
 
-    groups:
-      maven-plugins:
-        patterns:
-          - "org.apache.maven.plugins:*"
-          - "org.codehaus.mojo:*"
-          - "org.sonatype.central:*"
-          - "com.mycila:license-maven-plugin"
-          - "org.projectlombok:lombok-maven-plugin"
-      test-libraries:
-        patterns:
-          - "org.junit:*"
-          - "org.junit.jupiter:*"
-          - "org.mockito:*"
-          - "org.assertj:*"
-          - "org.awaitility:*"
-
     # slf4j is held at 2.0.x deliberately.
     ignore:
       - dependency-name: "*"
