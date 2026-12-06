@@ -42,6 +42,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.awaitility.Awaitility.await;
@@ -394,9 +395,28 @@ class PrimosNodeTest {
     }
 
     @Test
+    void a_leader_answers_whether_it_can_transfer_without_transferring() {
+        PrimosNode one = start(builder(1, 2, 3));
+        PrimosNode two = start(builder(2, 1, 3));
+        PrimosNode three = start(builder(3, 1, 2));
+        await().atMost(5, TimeUnit.SECONDS).until(() -> leaderCount(one, two, three) == 1);
+        PrimosNode leader = Stream.of(one, two, three).filter(n -> n.role().isLeader()).findFirst().get();
+        PrimosNode follower = Stream.of(one, two, three).filter(n -> !n.role().isLeader()).findFirst().get();
+        int followerId = follower.config().nodeId();
+        await().atMost(5, TimeUnit.SECONDS).until(() -> leader.canTransferLeadershipTo(followerId));
+
+        follower.setElectable(false);
+
+        await().atMost(5, TimeUnit.SECONDS).until(() -> !leader.canTransferLeadershipTo(followerId));
+        assertThat(leader.role().isLeader()).as("asking hands nothing over").isTrue();
+        assertThat(follower.canTransferLeadershipTo(leader.config().nodeId())).as("asked of a follower").isFalse();
+    }
+
+    @Test
     void transferring_from_the_node_thread_is_refused_at_once() {
         AtomicReference<Throwable> anyFollower = new AtomicReference<>();
         AtomicReference<Throwable> chosen = new AtomicReference<>();
+        AtomicReference<Throwable> asked = new AtomicReference<>();
         AtomicReference<Long> tookNanos = new AtomicReference<>();
         AtomicReference<PrimosNode> self = new AtomicReference<>();
         PrimosNode node = builder(1).listenerExecutor(Runnable::run).listener(new PrimosListener() {
@@ -405,6 +425,7 @@ class PrimosNodeTest {
                 long startedAt = System.nanoTime();
                 anyFollower.compareAndSet(null, thrownBy(() -> self.get().transferLeadership()));
                 chosen.compareAndSet(null, thrownBy(() -> self.get().transferLeadership(2)));
+                asked.compareAndSet(null, thrownBy(() -> self.get().canTransferLeadershipTo(2)));
                 tookNanos.compareAndSet(null, System.nanoTime() - startedAt);
             }
         }).build();
@@ -418,6 +439,7 @@ class PrimosNodeTest {
         await().atMost(4, TimeUnit.SECONDS).until(() -> tookNanos.get() != null);
         assertThat(anyFollower.get()).isInstanceOf(IllegalStateException.class).hasMessageContaining("node thread");
         assertThat(chosen.get()).isInstanceOf(IllegalStateException.class);
+        assertThat(asked.get()).isInstanceOf(IllegalStateException.class).hasMessageContaining("canTransferLeadershipTo");
         assertThat(Duration.ofNanos(tookNanos.get())).isLessThan(Duration.ofSeconds(1));
         assertThat(node.role().isLeader()).isTrue();
     }

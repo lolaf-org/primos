@@ -144,6 +144,21 @@ public interface PrimosNode extends AutoCloseable {
     boolean transferLeadership(int targetId);
 
     /**
+     * Whether {@link #transferLeadership(int)} would tell {@code targetId} to campaign now, asked
+     * without telling it: for a caller that must prepare a transfer, such as handing work over,
+     * and wants to know first that it is not doing so for nothing.
+     *
+     * <p>A withdrawal is learned from the target's heartbeat replies, so one made within the last
+     * heartbeat interval may not show yet, and the answer can change before the transfer itself.
+     *
+     * @return false when this node is not leading or not running, or when {@code targetId} is this
+     * node, not a configured peer, a witness, a peer that withdrew from elections, or one the probes
+     * have declared down
+     * @throws IllegalStateException if called on the node thread, as {@link #transferLeadership()}
+     */
+    boolean canTransferLeadershipTo(int targetId);
+
+    /**
      * Takes this node out of elections, or puts it back: a node that is not electable keeps voting
      * but never campaigns, for maintenance or while the application is not fit to lead. A leader withdrawing
      * hands leadership over, as {@link #transferLeadership()} does, and keeps leading until a

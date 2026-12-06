@@ -141,6 +141,11 @@ class PrimosHealthIndicatorTest {
         }
 
         @Override
+        public boolean canTransferLeadershipTo(int targetId) {
+            return false;
+        }
+
+        @Override
         public void setElectable(boolean electable) {
         }
 

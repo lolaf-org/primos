@@ -1178,10 +1178,7 @@ public final class ElectionNode implements MessageHandler {
             return false;
         }
         TrackedPeer tracked = trackedPeer(targetId);
-        String refusal = tracked == null ? "not a peer"
-                : tracked.peer.isWitness() ? "a witness, which never leads"
-                : !tracked.electable ? "withdrawn from elections"
-                : isDeclaredDown(tracked) ? "down" : null;
+        String refusal = transferRefusal(tracked);
         if (refusal != null) {
             log.info("cluster '{}': node {} keeps leading term {}: node {} is {}", config.applicationName(),
                     config.nodeId(), currentTerm, targetId, refusal);
@@ -1189,6 +1186,29 @@ public final class ElectionNode implements MessageHandler {
         }
         transferTo(tracked.peer, false);
         return true;
+    }
+
+    /**
+     * Whether {@link #transferLeadership(int)} would send {@code targetId} a {@code TimeoutNow} now.
+     */
+    public boolean canTransferLeadershipTo(int targetId) {
+        return role == Role.LEADER && transferRefusal(trackedPeer(targetId)) == null;
+    }
+
+    private String transferRefusal(TrackedPeer tracked) {
+        if (tracked == null) {
+            return "not a peer";
+        }
+        if (tracked.peer.isWitness()) {
+            return "a witness, which never leads";
+        }
+        if (!tracked.electable) {
+            return "withdrawn from elections";
+        }
+        if (isDeclaredDown(tracked)) {
+            return "down";
+        }
+        return null;
     }
 
     private void logTransfer(boolean quiet, String message, Object... args) {

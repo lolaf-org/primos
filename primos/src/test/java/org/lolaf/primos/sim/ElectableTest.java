@@ -171,6 +171,31 @@ class ElectableTest {
     }
 
     @Test
+    void a_leader_tells_a_withdrawn_follower_cannot_take_over_without_handing_over() {
+        Simulation simulation = simulation(12L);
+        ElectionCluster cluster = ElectionCluster.of(simulation, 3, false);
+        simulation.runUntil(cluster::hasSingleLeader, SETTLE);
+        ElectionCluster.NodeUnderTest leader = cluster.leader().get();
+        ElectionCluster.NodeUnderTest withdrawn = followers(cluster)[0];
+        ElectionCluster.NodeUnderTest standing = followers(cluster)[1];
+        withdrawn.election().setElectable(false);
+        simulation.run(TIMINGS.heartbeatInterval().multipliedBy(3));
+
+        assertThat(leader.election().canTransferLeadershipTo(withdrawn.id())).isFalse();
+        assertThat(leader.election().canTransferLeadershipTo(standing.id())).isTrue();
+        assertThat(leader.election().canTransferLeadershipTo(leader.id())).as("itself").isFalse();
+        assertThat(leader.election().canTransferLeadershipTo(99)).as("not a peer").isFalse();
+        assertThat(standing.election().canTransferLeadershipTo(leader.id())).as("asked of a follower").isFalse();
+        simulation.run(SETTLE);
+        assertThat(cluster.leader()).as("asking hands nothing over").hasValue(leader);
+
+        withdrawn.election().setElectable(true);
+        simulation.run(TIMINGS.heartbeatInterval().multipliedBy(3));
+
+        assertThat(leader.election().canTransferLeadershipTo(withdrawn.id())).isTrue();
+    }
+
+    @Test
     void a_withdrawn_leader_nobody_will_succeed_counts_each_attempt_as_finding_no_successor() {
         Simulation simulation = simulation(11L);
         ElectionCluster cluster = ElectionCluster.of(simulation, 3, false);

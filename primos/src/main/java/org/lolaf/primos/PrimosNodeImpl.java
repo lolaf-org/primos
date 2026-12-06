@@ -229,29 +229,34 @@ final class PrimosNodeImpl implements PrimosNode, PrimosListener {
 
     @Override
     public boolean transferLeadership() {
-        return requestTransfer(ANY_FOLLOWER);
+        return requestTransfer("transferLeadership()", ANY_FOLLOWER, false);
     }
 
     @Override
     public boolean transferLeadership(int targetId) {
-        return requestTransfer(targetId);
+        return requestTransfer("transferLeadership(int)", targetId, false);
     }
 
-    private boolean requestTransfer(int target) {
+    @Override
+    public boolean canTransferLeadershipTo(int targetId) {
+        return requestTransfer("canTransferLeadershipTo(int)", targetId, true);
+    }
+
+    private boolean requestTransfer(String method, int target, boolean onlyAsk) {
         if (Thread.currentThread() == thread) {
-            throw new IllegalStateException("transferLeadership() waits for the node thread, so it cannot be called on"
+            throw new IllegalStateException(method + " waits for the node thread, so it cannot be called on"
                     + " it. A listener executor that runs callbacks on the caller's thread does that; use the default,"
                     + " or call this from another thread.");
         }
-        return awaitTransfer(target);
+        return awaitTransfer(target, onlyAsk);
     }
 
     // Synchronized so stop() cannot close the transport under this, and one caller at a time uses the request slot.
-    private synchronized boolean awaitTransfer(int target) {
+    private synchronized boolean awaitTransfer(int target, boolean onlyAsk) {
         if (!running) {
             return false;
         }
-        TransferRequest request = new TransferRequest(target);
+        TransferRequest request = new TransferRequest(target, onlyAsk);
         transferRequest = request;
         transport.wakeup();
         try {
@@ -266,12 +271,21 @@ final class PrimosNodeImpl implements PrimosNode, PrimosListener {
         }
     }
 
+    private boolean serve(TransferRequest request) {
+        if (request.onlyAsk) {
+            return election.canTransferLeadershipTo(request.target);
+        }
+        if (request.target == ANY_FOLLOWER) {
+            return election.transferLeadership();
+        }
+        return election.transferLeadership(request.target);
+    }
+
     private void serveTransfer() {
         TransferRequest request = transferRequest;
         if (request != null) {
             transferRequest = null;
-            request.sent.complete(request.target == ANY_FOLLOWER
-                    ? election.transferLeadership() : election.transferLeadership(request.target));
+            request.sent.complete(serve(request));
         }
     }
 
@@ -443,6 +457,7 @@ final class PrimosNodeImpl implements PrimosNode, PrimosListener {
     private static final class TransferRequest {
 
         private final int target;
+        private final boolean onlyAsk;
         private final CompletableFuture<Boolean> sent = new CompletableFuture<>();
     }
 }
