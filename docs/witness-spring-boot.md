@@ -8,8 +8,8 @@ environment, and the jar the [container image](#the-container-image) is built fr
 
 ## Quick start
 
-The published form is the [container image](#running-it), `ghcr.io/lolaf-org/primos-witness:0.9.1`. The jar it
-wraps runs on its own too, once [built from source](#building-it):
+The published form is the [container image](#running-it), `ghcr.io/lolaf-org/primos-witness`, tagged with each primos
+release. The jar it wraps runs on its own too, once [built from source](#building-it):
 
 ```bash
 java -jar primos-witness-boot-<version>.jar \
@@ -161,6 +161,8 @@ one genuinely risky operation in its lifecycle.
 
 ### Running it
 
+`PRIMOS_VERSION` is the primos release to run:
+
 ```bash
 docker run -d --name primos-witness \
   -p 7420:7420/udp \
@@ -171,7 +173,7 @@ docker run -d --name primos-witness \
   --read-only --tmpfs /tmp \
   --memory 512m \
   --stop-timeout 30 \
-  ghcr.io/lolaf-org/primos-witness:0.9.1
+  ghcr.io/lolaf-org/primos-witness:${PRIMOS_VERSION}
 ```
 
 Four of those lines fail silently if you drop them:

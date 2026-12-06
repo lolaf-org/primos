@@ -27,12 +27,13 @@ Both build the same witness from the same configuration directory, and neither h
 The tarball unpacks into a `primos-witness/` directory and runs from there: its configuration in `conf/`, its state in
 `data/`, both beside the launcher.
 
-Download it from the [GitHub Release](https://github.com/lolaf-org/primos/releases):
+Download it from the [GitHub Release](https://github.com/lolaf-org/primos/releases), `PRIMOS_VERSION` being the primos
+release to install:
 
 ```sh
 cd /opt
-curl -fLO https://github.com/lolaf-org/primos/releases/download/v0.9.1/primos-witness-cli-0.9.1.tar.gz
-tar xzf primos-witness-cli-0.9.1.tar.gz
+curl -fLO https://github.com/lolaf-org/primos/releases/download/v${PRIMOS_VERSION}/primos-witness-cli-${PRIMOS_VERSION}.tar.gz
+tar xzf primos-witness-cli-${PRIMOS_VERSION}.tar.gz
 cp -r primos-witness/conf-sample primos-witness/conf
 chmod 0750 primos-witness/conf
 ```

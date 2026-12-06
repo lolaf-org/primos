@@ -15,7 +15,7 @@ backend.
 <dependency>
     <groupId>org.lolaf.primos</groupId>
     <artifactId>primos-spring-boot-starter</artifactId>
-    <version>0.9.1</version>
+    <version>${primos.version}</version>
 </dependency>
 ```
 
